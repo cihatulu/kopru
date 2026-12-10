@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { formatMoney } from '@/lib/format';
 import { formatDimensions } from '../domain/variants';
 import { CustomRequestFields } from './CustomRequestFields';
+import { ZoomableImage } from './ZoomableImage';
 import type { CatalogProduct } from '../api/useProducts';
 
 interface Props {
@@ -54,7 +55,8 @@ export function ProductPreview({
     >
       <div className="aspect-[16/9] w-full bg-slate-100">
         {image ? (
-          <img src={image} alt={product.name} className="size-full object-cover" />
+          // key: görsel değişince büyütme durumu sıfırlansın.
+          <ZoomableImage key={image} src={image} alt={product.name} />
         ) : (
           <div className="flex size-full items-center justify-center text-sm text-slate-400">
             Görsel yok
@@ -70,6 +72,7 @@ export function ProductPreview({
               type="button"
               aria-label={`Görsel ${i + 1}`}
               onClick={() => setImageIndex(i)}
+              onMouseEnter={() => setImageIndex(i)}
               className={`size-14 overflow-hidden rounded-lg ring-2 ${
                 i === imageIndex ? 'ring-slate-900' : 'ring-transparent'
               }`}
