@@ -24,34 +24,28 @@ export function CatalogGrid({ ownerOrgId }: { ownerOrgId: string }) {
   const categoryFilter = params.get('kategori');
   const highlightId = params.get('urun');
 
-  const list = useProducts({ ownerOrgId, activeOnly: true, search });
+  // Grup/kategori/ürün filtresi SUNUCUDA: sayfalı listenin ilk sayfasında
+  // süzülseydi, ağaçta görünen ama ilk 25'te olmayan ürün "bulunamadı" çıkardı.
+  // 'yok' = gruplanmamış/kategorisiz (null URL'de "filtre yok" ile karışırdı).
+  const list = useProducts({
+    ownerOrgId,
+    activeOnly: true,
+    search,
+    groupId: groupFilter,
+    category: categoryFilter,
+    productId: highlightId,
+  });
   const groups = useProductGroups(ownerOrgId);
 
-  const all = list.data?.pages.flat() ?? [];
-  const stock = useProductStock(all.map((p) => p.id));
+  const products = list.data?.pages.flat() ?? [];
+  const stock = useProductStock(products.map((p) => p.id));
 
   const groupName = new Map((groups.data ?? []).map((g) => [g.id, g.name]));
-
-  // 'yok' = gruplanmamışlar; ayrı bir değer çünkü null bir URL parametresinde
-  // "filtre yok" ile karışırdı.
-  const products = all.filter((p) => {
-    if (highlightId !== null && p.id !== highlightId) {
-      return false;
-    }
-    if (categoryFilter !== null) {
-      if (categoryFilter === 'yok' ? p.category !== null : p.category !== categoryFilter) {
-        return false;
-      }
-    }
-    if (groupFilter === null) return true;
-    if (groupFilter === 'yok') return p.groupId === null;
-    return p.groupId === groupFilter;
-  });
 
   // Seçili ürün veya grup varsa rozette o yazar
   const activeFilterName =
     highlightId !== null
-      ? (all.find((p) => p.id === highlightId)?.name ?? 'Seçili ürün')
+      ? (products.find((p) => p.id === highlightId)?.name ?? 'Seçili ürün')
       : categoryFilter !== null
         ? categoryFilter === 'yok'
           ? 'Kategorisiz'

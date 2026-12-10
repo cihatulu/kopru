@@ -1,8 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Spinner } from '@/components/ui/Spinner';
 import { ListFooter } from '@/components/ui/ListFooter';
-import { useProducts, useProductCosts, type CatalogProduct } from '../api/useProducts';
-import { useProductStock } from '../api/useProductStock';
+import {
+  useAllProducts,
+  useProducts,
+  useProductCosts,
+  type CatalogProduct,
+} from '../api/useProducts';
+import { useOrgStock } from '../api/useProductStock';
 import { useProductGroups } from '../api/useProductGroups';
 import { useAuthSession } from '@/features/auth';
 import { useMyProductPermission } from '@/features/counterparties';
@@ -36,12 +41,25 @@ export function ProductManager({ orgId }: { orgId: string }) {
   const [editing, setEditing] = useState<CatalogProduct | undefined>(undefined);
   const [deleting, setDeleting] = useState<CatalogProduct | null>(null);
 
-  const list = useProducts({ ownerOrgId: orgId, search });
+  // Grup/kategori/aktiflik SUNUCUDA süzülür: yüklenmiş sayfada süzülseydi ilk
+  // 25 dışındaki eşleşmeler görünmezdi. Stok filtresi ayrı tablodan geldiği
+  // için istemcide kalır (yüklenmiş satırlar üzerinde).
+  const list = useProducts({
+    ownerOrgId: orgId,
+    search,
+    isActive: activity === 'active',
+    groupId: groupFilter || null,
+    category: categoryFilter || null,
+  });
+  // Tam küme: istatistik, kategori listesi ve grup üyeliği (bkz. useAllProducts).
+  const full = useAllProducts(orgId);
   const groups = useProductGroups(orgId);
   const all = useMemo(() => list.data?.pages.flat() ?? [], [list.data]);
+  const fullList = useMemo(() => full.data ?? [], [full.data]);
   const ids = useMemo(() => all.map((p) => p.id), [all]);
   const costs = useProductCosts(ids);
-  const stock = useProductStock(ids);
+  // Üreticinin kendi ekranı: tüm stok tek sorguda (istatistik de bunu kullanır).
+  const stock = useOrgStock(orgId);
   const admin = useCatalogAdmin();
   const session = useAuthSession();
   const hasEditPermission = useMyProductPermission();
@@ -56,10 +74,10 @@ export function ProductManager({ orgId }: { orgId: string }) {
     { group: groupFilter, category: categoryFilter, stock: stockFilter, activity },
     (id) => stock.data?.[id] ?? null,
   );
-  const categories = collectCategories(all);
+  const categories = collectCategories(fullList);
 
   const stats = computeStats(
-    all.map((p) => ({ price: p.supplierPrice, quantity: stock.data?.[p.id] ?? null })),
+    fullList.map((p) => ({ price: p.supplierPrice, quantity: stock.data?.[p.id] ?? null })),
   );
   const selected = all.filter((p) => selectedIds.has(p.id));
 
@@ -139,10 +157,12 @@ export function ProductManager({ orgId }: { orgId: string }) {
       />
 
       <ProductDialogs
-        kind={dialog}
+        // Grup üyeliği tam liste gelmeden açılmaz: eksik listeyle kaydetmek
+        // görünmeyen ürünleri gruptan çıkarırdı.
+        kind={dialog === 'group-manage' && !full.data ? 'none' : dialog}
         orgId={orgId}
         groups={groups.data ?? []}
-        allProducts={all}
+        allProducts={fullList}
         categories={categories}
         selected={selected}
         costs={costs.data}

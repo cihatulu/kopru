@@ -32,6 +32,9 @@ export default function CatalogPage() {
   const list = useProducts({
     ...(selected ? { ownerOrgId: selected.manufacturerOrgId } : { ownerOrgIds: supplierOrgIds }),
     activeOnly: true,
+    groupId: paramGroupId,
+    category: paramCategory,
+    productId: paramProductId,
   });
 
   const allProducts = list.data?.pages.flat() ?? [];
@@ -48,17 +51,11 @@ export default function CatalogPage() {
     [edges],
   );
 
-  // Gruplara, kategorilere, tek ürüne ve aktif tedarikçi izolasyonuna göre süzme
-  const products = allProducts.filter((p) => {
-    // İzolasyon kuralı: Perakendeci katalogda YALNIZ aktif ilişkisi olan tedarikçilerin ürünlerini görebilir
-    if (!edges.some((e) => e.manufacturerOrgId === p.ownerOrgId)) return false;
-    if (paramGroupId && paramGroupId !== 'yok' && p.groupId !== paramGroupId) return false;
-    if (paramGroupId === 'yok' && p.groupId !== null) return false;
-    if (paramCategory && paramCategory !== 'yok' && p.category !== paramCategory) return false;
-    if (paramCategory === 'yok' && p.category !== null) return false;
-    if (paramProductId && p.id !== paramProductId) return false;
-    return true;
-  });
+  // Grup/kategori/ürün süzmesi sunucuda (useProducts). Burada yalnız izolasyon:
+  // perakendeci katalogda YALNIZ aktif ilişkisi olan tedarikçilerin ürünlerini görür.
+  const products = allProducts.filter((p) =>
+    edges.some((e) => e.manufacturerOrgId === p.ownerOrgId),
+  );
 
   if (!user?.org) return null;
 
@@ -104,6 +101,9 @@ export default function CatalogPage() {
         discountMap={discountMap}
         isSubscriber={user.org.isSubscriber}
         loading={list.isPending}
+        hasMore={list.hasNextPage}
+        loadingMore={list.isFetchingNextPage}
+        onLoadMore={() => void list.fetchNextPage()}
         onAdd={(p, unitPrice, supplierUnitPrice, customDescription, priceDifference) =>
           addCartLine({
             productId: p.id,

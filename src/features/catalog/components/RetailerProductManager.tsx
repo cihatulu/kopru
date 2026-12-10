@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { useProducts, type CatalogProduct } from '../api/useProducts';
+import { ListFooter } from '@/components/ui/ListFooter';
+import { useAllProducts, useProducts, type CatalogProduct } from '../api/useProducts';
 import { useProductStock } from '../api/useProductStock';
 import { useProductGroups } from '../api/useProductGroups';
 import { useRetailPrices } from '../api/useRetailPrices';
@@ -35,9 +36,19 @@ export function RetailerProductManager({ manufacturerId, isGuest, canEditCatalog
   const [deleting, setDeleting] = useState<CatalogProduct | null>(null);
 
   // Perakendeci, üreticinin ürünlerini çeker
-  const list = useProducts({ ownerOrgId: manufacturerId, search });
+  // Grup/kategori/aktiflik SUNUCUDA süzülür (bkz. ProductManager).
+  const list = useProducts({
+    ownerOrgId: manufacturerId,
+    search,
+    isActive: activity === 'active',
+    groupId: groupFilter || null,
+    category: categoryFilter || null,
+  });
+  // Tam küme: kategori listesi ve grup üyeliği (bkz. useAllProducts).
+  const full = useAllProducts(manufacturerId);
   const groups = useProductGroups(manufacturerId);
   const all = useMemo(() => list.data?.pages.flat() ?? [], [list.data]);
+  const fullList = useMemo(() => full.data ?? [], [full.data]);
   const ids = useMemo(() => all.map((p) => p.id), [all]);
   const stock = useProductStock(ids);
   const retailPrices = useRetailPrices(ids);
@@ -53,7 +64,7 @@ export function RetailerProductManager({ manufacturerId, isGuest, canEditCatalog
     { group: groupFilter, category: categoryFilter, stock: stockFilter, activity },
     (id) => stock.data?.[id] ?? null,
   );
-  const categories = collectCategories(all);
+  const categories = collectCategories(fullList);
 
   const selected = all.filter((p) => selectedIds.has(p.id));
 
@@ -125,13 +136,22 @@ export function RetailerProductManager({ manufacturerId, isGuest, canEditCatalog
         onUpdateRetailPrice={writes.updateRetailPrice}
       />
 
+      <ListFooter
+        label={`Toplam ${visible.length} ürün listeleniyor`}
+        hasMore={list.hasNextPage}
+        loading={list.isFetchingNextPage}
+        onLoadMore={() => void list.fetchNextPage()}
+      />
+
       <ProductDialogs
-        kind={dialog}
+        // Grup üyeliği tam liste gelmeden açılmaz: eksik listeyle kaydetmek
+        // görünmeyen ürünleri gruptan çıkarırdı.
+        kind={dialog === 'group-manage' && !full.data ? 'none' : dialog}
         orgId={manufacturerId}
         editing={editing}
         deleting={deleting}
         groups={groups.data ?? []}
-        allProducts={all}
+        allProducts={fullList}
         categories={categories}
         selected={selected}
         costs={retailPrices.data}

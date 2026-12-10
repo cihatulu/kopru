@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Spinner } from '@/components/ui/Spinner';
+import { Button } from '@/components/ui/Button';
 import { discountedPrice } from '../domain/productSchema';
 import { useProductStock } from '../api/useProductStock';
 import { useRetailerStock } from '../api/useRetailerStock';
@@ -22,6 +23,10 @@ interface Props {
    */
   isSubscriber: boolean;
   loading: boolean;
+  /** Sunucuda sonraki sayfa var mı (keyset sayfalama, A17). */
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
   /**
    * `unitPrice` ekranda görünen PERAKENDE fiyatıdır (KATMAN 3);
    * `supplierUnitPrice` ise cariye yazılacak iskontolu ÜRETİCİ fiyatı
@@ -49,6 +54,9 @@ export function RetailerCatalogGrid({
   discountMap,
   isSubscriber,
   loading,
+  hasMore = false,
+  loadingMore = false,
+  onLoadMore,
   onAdd,
 }: Props) {
   const [search, setSearch] = useState('');
@@ -141,6 +149,14 @@ export function RetailerCatalogGrid({
               onAdd={(product) => onAdd(product, displayPriceOf(product), costPriceOf(product))}
             />
           ))}
+        </div>
+      )}
+
+      {!loading && hasMore && onLoadMore && (
+        <div className="flex justify-center">
+          <Button variant="secondary" onClick={onLoadMore} disabled={loadingMore}>
+            {loadingMore ? 'Yükleniyor…' : 'Daha fazla ürün yükle'}
+          </Button>
         </div>
       )}
 
